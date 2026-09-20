@@ -22,7 +22,8 @@ const accountSchema = z.object({
   identification_hashes: z.array(z.string()).optional(),
   account_id: z.object({ iban: z.string().optional() }).optional(),
   currency: z.string(),
-  details: z.string().optional(),
+  // Provider-specific descriptive metadata is unused; let Zod strip it.
+  // Some live banks return non-string details, which must not block consent.
   product: z.string().optional(),
 });
 export const bankSessionSchema = z.object({

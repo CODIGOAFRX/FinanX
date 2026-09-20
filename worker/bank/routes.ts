@@ -168,6 +168,7 @@ export async function bankCallback(
       connection_id: string | null;
     }>();
   if (!flow) return redirect(req, "expired");
+  let stage = "access";
   try {
     requireEnabled(env, flow.user_id);
     const repo = new BankRepository(env.DB, flow.user_id);
@@ -181,6 +182,7 @@ export async function bankCallback(
       if (url.searchParams.has("error")) return redirect(req, "cancelled");
       const code = url.searchParams.get("code");
       if (!code || code.length > 4096) return redirect(req, "invalid");
+      stage = "session";
       const session = await client.createSession(code);
       if (
         session.aspsp.name !== flow.aspsp_name ||
@@ -198,11 +200,13 @@ export async function bankCallback(
       }
       const id = flow.connection_id || crypto.randomUUID(),
         secret = env.BANK_TOKEN_ENCRYPTION_KEY!;
+      stage = "encryption";
       const encrypted = await encrypt(
         session.session_id,
         secret,
         flow.user_id + ":" + id,
       );
+      stage = "accounts";
       const statements: D1PreparedStatement[] = [];
       if (flow.connection_id) {
         await repo.connection(id);
@@ -251,6 +255,7 @@ export async function bankCallback(
         );
       }
       try {
+        stage = "storage";
         await env.DB.batch(statements);
       } catch {
         await client.revokeSession(session.session_id).catch(() => {});
@@ -261,8 +266,16 @@ export async function bankCallback(
       }
       return redirect(req);
     });
-  } catch {
-    return redirect(req, "failed");
+  } catch (error) {
+    // No callback codes, cookies, account values, or provider payloads in logs.
+    console.error("Bank callback failed", {
+      stage,
+      type: error instanceof Error ? error.name : "unknown",
+      providerStatus: error instanceof BankProviderError ? error.status : undefined,
+      providerCode: error instanceof BankProviderError && /^[A-Z_]+$/.test(error.code) ? error.code : undefined,
+      fields: error instanceof z.ZodError ? error.issues.map(issue => ({ path: issue.path.join("."), code: issue.code })) : undefined,
+    });
+    return redirect(req, error instanceof z.ZodError ? "response_format" : error instanceof BankProviderError ? "provider_session" : stage === "storage" ? "storage" : "failed");
   }
 }
 

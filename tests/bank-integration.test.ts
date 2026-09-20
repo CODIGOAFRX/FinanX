@@ -267,6 +267,25 @@ describe("Banking owner isolation and safe callbacks", () => {
     await bankCallback(req, env, client);
     expect(transport).toHaveBeenCalledTimes(1);
   });
+  it.each([null, { description: "Bank-specific metadata" }, ["Current account"]])("saves an authorized session with unused non-string details: %j", async (details) => {
+    const state = "e".repeat(43);
+    sqlite.prepare("INSERT INTO bank_oauth_states VALUES (?,?,?,?,?,?,?)").run(
+      await sha256(state), "alice", await sha256("a".repeat(64)), null, "Mock Bank", "ES", now + 600,
+    );
+    const payload = fakeSession();
+    const transport = vi.fn().mockResolvedValue(Response.json({ ...payload,
+      accounts: payload.accounts.map(account => ({ ...account, details })),
+    }));
+    const response = await bankCallback(new Request(
+      `https://finanx.test/proyecto/FinanX/api/bank/callback?state=${state}&code=valid`,
+      { headers: { Cookie: "__Host-finanx-bank=" + state } },
+    ), env, new EnableBankingClient(env, transport));
+    expect(response.headers.get("Location")).toBe("/proyecto/FinanX/#banks");
+    const repo = new BankRepository(env.DB, "alice");
+    expect(await repo.connections()).toHaveLength(1);
+    expect((await repo.links())[0]).toMatchObject({ external_account_id: "provider-uid", currency: "EUR" });
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
   it("rejects authorization returned after logout", async () => {
     const state = "a".repeat(43);
     sqlite
@@ -291,6 +310,26 @@ describe("Banking owner isolation and safe callbacks", () => {
       new EnableBankingClient(env, transport),
     );
     expect(transport).not.toHaveBeenCalled();
+  });
+  it("reports response-format failures without logging banking values or callback credentials", async () => {
+    const state = "d".repeat(43);
+    sqlite.prepare("INSERT INTO bank_oauth_states VALUES (?,?,?,?,?,?,?)").run(
+      await sha256(state), "alice", await sha256("a".repeat(64)), null, "Mock Bank", "ES", now + 600,
+    );
+    const malformed = { ...fakeSession(), access: { valid_until: "invalid-date" } };
+    const transport = vi.fn().mockResolvedValue(Response.json(malformed));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await bankCallback(new Request(
+        `https://finanx.test/proyecto/FinanX/api/bank/callback?state=${state}&code=secret-code`,
+        { headers: { Cookie: "__Host-finanx-bank=" + state } },
+      ), env, new EnableBankingClient(env, transport));
+      expect(response.headers.get("Location")).toBe("/proyecto/FinanX/?bank_error=response_format#banks");
+      expect(logged).toHaveBeenCalledWith("Bank callback failed", expect.objectContaining({ stage: "session", fields: [{ path: "access.valid_until", code: "invalid_format" }] }));
+      const output = JSON.stringify(logged.mock.calls);
+      for (const value of [state, "secret-code", "external-session", "ES1234567890123456789012", "invalid-date"]) expect(output).not.toContain(value);
+      expect(await new BankRepository(env.DB, "alice").connections()).toHaveLength(0);
+    } finally { logged.mockRestore(); }
   });
   it("renews in place and reuses account mapping despite changing session account uid", async () => {
     const transport = vi

@@ -192,8 +192,11 @@ export default function BankingView({
         no_accounts:
           "El proveedor no devolvió cuentas EUR. Comprueba que hayas vinculado tus cuentas en Enable Banking.",
         invalid: "La autorización recibida no es válida.",
+        response_format: "FinanX no pudo interpretar la respuesta de Enable Banking tras la autorización. No es un error de tu clave bancaria. Referencia: RESPONSE_FORMAT.",
+        provider_session: "Enable Banking no pudo entregar la sesión autorizada a FinanX. Referencia: PROVIDER_SESSION.",
+        storage: "No se pudo guardar la conexión autorizada en FinanX. Referencia: CONNECTION_STORAGE.",
         failed:
-          "No se pudo completar la autorización. Comprueba el sandbox o la configuración del proveedor.",
+          "No se pudo finalizar la conexión en FinanX después de volver del banco. Tus datos guardados se conservan. Referencia: CALLBACK_FAILED.",
       };
       setError(messages[code] || messages.failed);
       history.replaceState(null, "", location.pathname + location.hash);
