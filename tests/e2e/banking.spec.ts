@@ -1,4 +1,36 @@
 import { expect, test } from "@playwright/test";
+import { emptyState } from "../../src/lib/domain";
+
+test("background sync refreshes the shared balance after leaving the overview", async ({ page }) => {
+  const state = emptyState();
+  state.accounts.push({ id: "bank", name: "Cuenta sincronizada", institution: "Banco", type: "checking", opening: 0, openingDate: "2026-01-01", color: "#355b40" });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let started!: () => void;
+  const syncing = new Promise<void>(resolve => { started = resolve; });
+  let revision = 0;
+  await page.route("**/api/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    let data: unknown;
+    if (path === "/api/session") data = { user: "sync@example.test" };
+    else if (path === "/api/state") data = { state, revision };
+    else if (path === "/api/bank/status") data = { configured: true, allowed: true };
+    else if (path === "/api/bank/connections") data = { connections: [{ id: "c", status: "active", lastSync: revision ? new Date().toISOString() : null, accounts: [{ enabled: true }] }] };
+    else if (path.endsWith("/sync")) {
+      started();
+      await pending;
+      state.accounts[0].opening = 123456;
+      revision++;
+      data = { imported: 0 };
+    } else throw Error("Unexpected API " + path);
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/");
+  await syncing;
+  await page.getByRole("button", { name: "Cuentas", exact: true }).click();
+  release();
+  await expect(page.getByText(/1234,56/).first()).toBeVisible();
+});
 test("public demo keeps bank access private and preserves CSV", async ({
   page,
 }) => {

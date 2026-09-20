@@ -29,6 +29,7 @@ export function useFinance(onError: (s: string) => void) {
     [ready, setReady] = useState(false),
     [saving, setSaving] = useState(false);
   const revision = useRef(0),
+    authEpoch = useRef(0),
     locked = useRef(false),
     current = useRef(state);
   current.current = state;
@@ -83,6 +84,7 @@ export function useFinance(onError: (s: string) => void) {
     }
   }
   async function login(email: string, password: string, register: boolean) {
+    authEpoch.current++;
     await api(register ? "/register" : "/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
@@ -93,14 +95,16 @@ export function useFinance(onError: (s: string) => void) {
     setState(stateSchema.parse(data.state));
   }
   async function logout() {
+    authEpoch.current++;
     await api("/logout", { method: "POST" });
     setUser(null);
     setState(loadDemo());
   }
   const reload = useCallback(async () => {
     if (!user) return;
+    const epoch = authEpoch.current;
     const data = await api("/state");
-    if (data.revision >= revision.current) {
+    if (epoch === authEpoch.current && data.revision >= revision.current) {
       revision.current = data.revision;
       const next = stateSchema.parse(data.state);
       current.current = next;

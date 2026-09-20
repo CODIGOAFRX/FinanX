@@ -90,11 +90,13 @@ export function BankAlerts({
             (!c.lastSync || Date.now() - Date.parse(c.lastSync) > 3600000)
           ) {
             try {
-              const result = await api(`/bank/connections/${c.id}/sync`, {
+              await api(`/bank/connections/${c.id}/sync`, {
                 method: "POST",
                 body: JSON.stringify({ automatic: true }),
               });
-              if (!cancelled && !result.skipped) await onChange();
+              // The shared store must refresh even when navigation unmounts this panel.
+              // reload() rejects responses from a previous login session.
+              await onChange();
             } catch {
               /* Connection errors are persisted and displayed below. */
             }
@@ -172,6 +174,7 @@ export default function BankingView({
       const [s, c] = await Promise.all([
         api("/bank/status"),
         api("/bank/connections"),
+        onChange(),
       ]);
       setStatus(s);
       setConnections(c.connections);
@@ -180,7 +183,7 @@ export default function BankingView({
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, onChange]);
   useEffect(() => {
     void refresh();
     const code = new URLSearchParams(location.search).get("bank_error");
@@ -234,7 +237,6 @@ export default function BankingView({
       });
       if (result.skipped) notify(result.message);
       else {
-        await onChange();
         notify(
           `${result.imported} nuevos · ${result.duplicatesSkipped} duplicados omitidos · ${result.pendingSkipped} pendientes omitidos`,
         );
