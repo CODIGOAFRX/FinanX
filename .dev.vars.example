@@ -1,0 +1,7 @@
+# Copy to .dev.vars for LOCAL development only. Never commit real values.
+ENABLE_BANKING_APP_ID="replace-with-sandbox-app-uuid"
+ENABLE_BANKING_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+ENABLE_BANKING_REDIRECT_URL="http://127.0.0.1:8787/api/bank/callback"
+ENABLE_BANKING_ENVIRONMENT="SANDBOX"
+BANK_TOKEN_ENCRYPTION_KEY="replace-with-32-random-bytes-in-base64"
+BANK_ALLOWED_USER_IDS="replace-with-your-finanx-user-id"

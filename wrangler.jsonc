@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "finanx",
+  "workers_dev": true,
+  "vars": { "PUBLIC_APP_URL": "https://pedrogomez.dev/proyecto/FinanX/" },
+  "routes": [
+    { "pattern": "pedrogomez.dev/proyecto/FinanX", "zone_name": "pedrogomez.dev" },
+    { "pattern": "pedrogomez.dev/proyecto/FinanX/*", "zone_name": "pedrogomez.dev" },
+    { "pattern": "www.pedrogomez.dev/proyecto/FinanX", "zone_name": "pedrogomez.dev" },
+    { "pattern": "www.pedrogomez.dev/proyecto/FinanX/*", "zone_name": "pedrogomez.dev" }
+  ],
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-09-18",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true,
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "finanx-db",
+      "database_id": "739fd019-e795-4d23-914b-d14c7b47159b",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+  },
+  "triggers": { "crons": ["0 4 * * *"] },
+}

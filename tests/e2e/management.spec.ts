@@ -1,0 +1,22 @@
+import { test, expect } from '@playwright/test';
+test('investment valuation, budget editing and recurring generation',async({page})=>{
+ await page.goto('/#investments');
+ await page.getByRole('button',{name:'Actualizar Vanguard FTSE All-World'}).click();
+ await page.getByRole('textbox',{name:'Valor actual (€)'}).fill('9000');
+ await page.getByRole('button',{name:'Guardar',exact:true}).click();
+ await expect(page.getByRole('dialog')).not.toBeVisible();
+ await expect(page.locator('.holding-row').first()).toContainText('9000,00');
+ await page.getByRole('button',{name:'Presupuestos',exact:true}).click();
+ const ocio=page.locator('.budget-card').filter({has:page.getByRole('heading',{name:'Ocio',exact:true})});
+ await ocio.getByRole('button',{name:'Ajustar'}).click();
+ await expect(page.getByRole('combobox',{name:'Categoría',exact:true})).toHaveValue('Ocio');
+ await expect(page.getByRole('textbox',{name:'Límite mensual (€)'})).toHaveValue('180.00');
+ await page.getByRole('textbox',{name:'Límite mensual (€)'}).fill('220');await page.getByRole('button',{name:'Guardar',exact:true}).click();
+ await expect(ocio).toContainText('220');
+ await page.getByRole('button',{name:'Recurrentes',exact:true}).click();await page.getByRole('button',{name:'Añadir recurrente',exact:true}).click();
+ await page.getByRole('textbox',{name:'Nombre',exact:true}).fill('Seguro de prueba');await page.getByRole('textbox',{name:'Importe (€)',exact:true}).fill('9,90');
+ const day=Number(new Intl.DateTimeFormat('es-ES',{day:'numeric',timeZone:'Europe/Madrid'}).format(new Date()));
+ await page.getByRole('spinbutton',{name:'Día de cada mes'}).fill(String(day));await page.getByRole('button',{name:'Guardar',exact:true}).click();
+ await page.getByRole('button',{name:'Movimientos',exact:true}).click();await page.getByRole('textbox',{name:'Buscar movimiento'}).fill('Seguro de prueba');await expect(page.locator('.transaction-row')).toHaveCount(1);
+ await page.reload();await page.getByRole('textbox',{name:'Buscar movimiento'}).fill('Seguro de prueba');await expect(page.locator('.transaction-row')).toHaveCount(1);
+});
