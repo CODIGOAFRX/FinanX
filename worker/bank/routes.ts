@@ -13,6 +13,7 @@ import {
 } from "../../src/lib/domain";
 import {
   categoryFor,
+  applyEditedCategoryRule,
   connectionStatus,
   mergeBankTransactions,
   normalize,
@@ -536,12 +537,91 @@ export async function bankRoutes(
     if (path === "/api/bank/rules" && req.method === "GET")
       return json({ rules: await repo.rules() });
     if (path.startsWith("/api/bank/rules/") && req.method === "DELETE") {
-      await env.DB.prepare(
-        "DELETE FROM categorization_rules WHERE id=? AND user_id=?",
-      )
-        .bind(path.split("/").at(-1), user.id)
-        .run();
+      await repo.locked(async () =>
+        env.DB.prepare(
+          "DELETE FROM categorization_rules WHERE id=? AND user_id=?",
+        )
+          .bind(path.split("/").at(-1), user.id)
+          .run(),
+      );
       return json({ ok: true });
+    }
+    if (path.startsWith("/api/bank/rules/") && req.method === "PATCH") {
+      const fields = z.object({
+        id: z.string().min(1).max(100),
+        match_text: z.string().trim().min(2).max(120),
+        match_type: z.enum(["contains", "starts_with", "exact"]),
+        category: z.string().trim().min(1).max(120),
+        priority: z.number().int().min(-100).max(100),
+      });
+      const input = z
+        .object({
+          rule: fields,
+          previous: fields,
+          applyExisting: z.boolean(),
+        })
+        .parse(await readBody(req));
+      const id = path.split("/").at(-1);
+      if (input.rule.id !== id || input.previous.id !== id)
+        throw new BankError("Regla no válida.");
+      return await repo.locked(async (lease) => {
+        const rules = await repo.rules();
+        const current = rules.find((r) => r.id === id);
+        if (!current) throw new BankError("Regla no encontrada.", 404);
+        if (
+          Object.keys(input.previous).some(
+            (key) =>
+              current[key as keyof typeof current] !==
+              input.previous[key as keyof typeof current],
+          )
+        )
+          throw new BankError(
+            "La regla cambió en otra pestaña. Actualiza la página antes de editarla.",
+            409,
+          );
+        const { state, revision } = await repo.snapshot();
+        const edited = {
+          ...input.rule,
+          match_text: normalize(input.rule.match_text),
+          category: resolveCategory(state, input.rule.category),
+        };
+        if (edited.match_text.length < 2)
+          throw new BankError(
+            "Escribe al menos dos caracteres para identificar el concepto.",
+          );
+        let next;
+        try {
+          next = rememberCategory(state, edited.category);
+        } catch (e) {
+          throw new BankError((e as Error).message);
+        }
+        const transactions = input.applyExisting
+          ? applyEditedCategoryRule(state.transactions, rules, edited)
+          : state.transactions;
+        const updated = transactions.filter(
+          (t, i) => t !== state.transactions[i],
+        ).length;
+        const result = await repo.commit(
+          { ...next, transactions },
+          revision,
+          lease,
+          [
+            env.DB.prepare(
+              "UPDATE categorization_rules SET match_text=?,match_type=?,category=?,priority=? WHERE id=? AND user_id=? AND EXISTS(SELECT 1 FROM finance_states WHERE user_id=? AND last_write_token=?)",
+            ).bind(
+              edited.match_text,
+              edited.match_type,
+              edited.category,
+              edited.priority,
+              id,
+              user.id,
+              user.id,
+              lease,
+            ),
+          ],
+        );
+        return json({ ...result, updated });
+      });
     }
     if (path === "/api/bank/review" && req.method === "POST") {
       const input = z

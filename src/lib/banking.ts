@@ -16,12 +16,14 @@ export function normalize(value: string) {
     .toLocaleLowerCase("es")
     .replace(/\s+/g, " ");
 }
-export function categoryFor(description: string, rules: CategorizationRule[]) {
-  const text = normalize(description);
-  return [...rules]
+function categoryRuleMatcher(rules: CategorizationRule[]) {
+  const sorted = [...rules]
     .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
-    .find((r) => {
-      const match = normalize(r.match_text);
+    .map((r) => ({ ...r, match_text: normalize(r.match_text) }));
+  return (description: string) => {
+    const text = normalize(description);
+    return sorted.find((r) => {
+      const match = r.match_text;
       return (
         match.length > 0 &&
         (r.match_type === "exact"
@@ -30,7 +32,26 @@ export function categoryFor(description: string, rules: CategorizationRule[]) {
             ? text.startsWith(match)
             : text.includes(match))
       );
-    })?.category;
+    });
+  };
+}
+export function categoryFor(description: string, rules: CategorizationRule[]) {
+  return categoryRuleMatcher(rules)(description)?.category;
+}
+export function applyEditedCategoryRule(
+  transactions: Transaction[],
+  rules: CategorizationRule[],
+  edited: CategorizationRule,
+) {
+  const updatedRules = rules.map((r) => (r.id === edited.id ? edited : r));
+  const match = categoryRuleMatcher(updatedRules);
+  return transactions.map((t) =>
+    t.type !== "transfer" &&
+    (t.category !== edited.category || t.needsReview) &&
+    match(t.description)?.id === edited.id
+      ? { ...t, category: edited.category, needsReview: false }
+      : t,
+  );
 }
 export function syncWindow(lastSync: string | null, asOf: string) {
   return {

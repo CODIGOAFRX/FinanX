@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Unplug,
   X,
+  Pencil,
 } from "lucide-react";
 import { api } from "./lib/store";
 import {
@@ -21,7 +22,12 @@ import {
   today,
   type FinanceState,
 } from "./lib/domain";
-import { syncWindow, type CategorizationRule } from "./lib/banking";
+import {
+  applyEditedCategoryRule,
+  normalize,
+  syncWindow,
+  type CategorizationRule,
+} from "./lib/banking";
 import { Empty, Field, Modal, PanelTitle } from "./components";
 type BankAccount = {
   id: string;
@@ -669,6 +675,7 @@ export function ReviewView({
   notify: (v: string) => void;
 }) {
   const [rules, setRules] = useState<CategorizationRule[]>([]),
+    [editingRule, setEditingRule] = useState<CategorizationRule | null>(null),
     [selected, setSelected] = useState<
       FinanceState["transactions"][number] | null
     >(null),
@@ -802,6 +809,16 @@ export function ReviewView({
               <b>{r.category}</b>
               <small>Prioridad {r.priority}</small>
               <button
+                className="text-button"
+                aria-label={`Editar regla ${r.match_text}`}
+                onClick={() => {
+                  setError("");
+                  setEditingRule(r);
+                }}
+              >
+                <Pencil size={15} /> Editar
+              </button>
+              <button
                 className="icon-button"
                 aria-label={`Eliminar regla ${r.match_text}`}
                 onClick={async () => {
@@ -824,6 +841,24 @@ export function ReviewView({
           </p>
         )}
       </section>
+      {editingRule && (
+        <CategoryRuleForm
+          rule={editingRule}
+          rules={rules}
+          state={state}
+          onClose={() => setEditingRule(null)}
+          onSaved={async (updated) => {
+            await onChange();
+            await refresh();
+            setEditingRule(null);
+            notify(
+              updated
+                ? `Regla guardada. ${updated} movimientos actualizados.`
+                : "Regla guardada.",
+            );
+          }}
+        />
+      )}
       {selected && (
         <Modal
           title="Ponle nombre a este gasto."
@@ -930,5 +965,170 @@ export function ReviewView({
         </Modal>
       )}
     </>
+  );
+}
+
+function CategoryRuleForm({
+  rule,
+  rules,
+  state,
+  onClose,
+  onSaved,
+}: {
+  rule: CategorizationRule;
+  rules: CategorizationRule[];
+  state: FinanceState;
+  onClose: () => void;
+  onSaved: (updated: number) => Promise<void>;
+}) {
+  const [text, setText] = useState(rule.match_text);
+  const [type, setType] = useState(rule.match_type);
+  const [priority, setPriority] = useState(String(rule.priority));
+  const [category, setCategory] = useState(rule.category);
+  const [newCategory, setNewCategory] = useState("");
+  const [applyExisting, setApplyExisting] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  let resolvedCategory = "";
+  try {
+    resolvedCategory = resolveCategory(state, category || newCategory);
+  } catch {}
+  const edited = {
+    ...rule,
+    match_text: normalize(text),
+    match_type: type,
+    priority: Number(priority),
+    category: resolvedCategory,
+  };
+  const affected =
+    edited.match_text.length >= 2 && resolvedCategory
+      ? applyEditedCategoryRule(state.transactions, rules, edited).filter(
+          (t, i) => t !== state.transactions[i],
+        ).length
+      : 0;
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    try {
+      const name = resolveCategory(state, category || newCategory);
+      rememberCategory(state, name);
+      if (edited.match_text.length < 2)
+        throw new Error(
+          "Escribe al menos dos caracteres para identificar el concepto.",
+        );
+      setBusy(true);
+      const result = await api(`/bank/rules/${rule.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          rule: { ...edited, category: name },
+          previous: rule,
+          applyExisting,
+        }),
+      });
+      await onSaved(result.updated);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      title="Editar regla de categoría"
+      subtitle="Ajusta cómo se clasifican los movimientos que coincidan."
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <form onSubmit={submit}>
+        <Field label="Texto que identificar">
+          <input
+            autoFocus
+            required
+            minLength={2}
+            maxLength={120}
+            value={text}
+            disabled={busy}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Field>
+        <Field label="Coincidencia">
+          <select
+            value={type}
+            disabled={busy}
+            onChange={(e) =>
+              setType(e.target.value as CategorizationRule["match_type"])
+            }
+          >
+            <option value="contains">El concepto contiene</option>
+            <option value="starts_with">El concepto empieza por</option>
+            <option value="exact">El concepto es exactamente</option>
+          </select>
+        </Field>
+        <Field label="Categoría">
+          <select
+            value={category}
+            disabled={busy}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            {Array.from(
+              new Set([
+                ...availableCategories(state),
+                ...rules.map((r) => r.category),
+              ]),
+            ).map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+            <option value="">+ Crear categoría…</option>
+          </select>
+        </Field>
+        {category === "" && (
+          <Field label="Nombre de la nueva categoría">
+            <input
+              autoFocus
+              required
+              maxLength={120}
+              placeholder="Por ejemplo, Comer fuera"
+              value={newCategory}
+              disabled={busy}
+              onChange={(e) => setNewCategory(e.target.value)}
+            />
+          </Field>
+        )}
+        <Field label="Prioridad de la regla">
+          <input
+            type="number"
+            required
+            min={-100}
+            max={100}
+            value={priority}
+            disabled={busy}
+            onChange={(e) => setPriority(e.target.value)}
+          />
+        </Field>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={applyExisting}
+            disabled={busy}
+            onChange={(e) => setApplyExisting(e.target.checked)}
+          />
+          Actualizar también los movimientos existentes
+        </label>
+        <p className="form-note" aria-live="polite">
+          {applyExisting
+            ? `${affected === 1 ? "Se actualizará 1 movimiento" : `Se actualizarán ${affected} movimientos`} con esta regla, respetando la prioridad de las demás reglas. Las transferencias entre cuentas se conservan.`
+            : "El cambio se aplicará a futuras importaciones bancarias. Los movimientos ya guardados se conservan."}
+        </p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="button dark full" disabled={busy}>
+          {busy ? "Guardando…" : "Guardar regla"}
+        </button>
+      </form>
+    </Modal>
   );
 }

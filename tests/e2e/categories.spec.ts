@@ -136,8 +136,86 @@ for (const mode of ["demo", "private"] as const) {
         .slice(0, 2)
         .map((t: { category: string }) => t.category),
     ).toEqual(["Aparcamiento", "Aparcamiento"]);
+    if (mode === "private") {
+      await page
+        .getByRole("button", { name: "Editar regla parking 1" })
+        .click();
+      await expect(category).toHaveValue("Aparcamiento");
+      await category.selectOption("");
+      await name.fill("Comer fuera");
+      await dialog
+        .getByRole("textbox", { name: "Texto que identificar" })
+        .fill("Parking 1");
+      await dialog
+        .getByRole("combobox", { name: "Coincidencia" })
+        .selectOption("exact");
+      await dialog
+        .getByRole("spinbutton", { name: "Prioridad de la regla" })
+        .fill("7");
+      await expect(
+        dialog.getByText(/Se actualizará 1 movimiento/),
+      ).toBeVisible();
+      const saveRule = dialog.getByRole("button", {
+        name: "Guardar regla",
+        exact: true,
+      });
+      await page.route("**/api/bank/rules/*", (route) =>
+        route.fulfill({
+          status: 503,
+          json: { error: "No se pudo guardar la regla." },
+        }),
+      );
+      await saveRule.click();
+      await expect(dialog.getByRole("alert")).toContainText(
+        "No se pudo guardar",
+      );
+      await expect(name).toHaveValue("Comer fuera");
+      await page.unroute("**/api/bank/rules/*");
+      await page.screenshot({
+        path: "test-results/edit-rule-mobile.png",
+        animations: "disabled",
+      });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await saveRule.click();
+      await expect(dialog).not.toBeVisible();
+      await page.reload();
+      await expect(page.locator(".bank-rule")).toContainText("Comer fuera");
+      await page
+        .getByRole("button", { name: "Editar regla parking 1" })
+        .click();
+      await expect(category).toHaveValue("Comer fuera");
+      await expect(
+        dialog.getByRole("combobox", { name: "Coincidencia" }),
+      ).toHaveValue("exact");
+      await expect(
+        dialog.getByRole("spinbutton", { name: "Prioridad de la regla" }),
+      ).toHaveValue("7");
+      await category.selectOption("Ocio");
+      await dialog
+        .getByRole("checkbox", {
+          name: "Actualizar también los movimientos existentes",
+        })
+        .uncheck();
+      await saveRule.click();
+      await expect(dialog).not.toBeVisible();
+      await expect(page.locator(".bank-rule")).toContainText("Ocio");
+      const afterEdit = (await (await page.request.get("/api/state")).json())
+        .state;
+      expect(afterEdit.transactions[0].category).toBe("Comer fuera");
+      expect(afterEdit.transactions[1].category).toBe("Aparcamiento");
+      expect(afterEdit.customCategories).toEqual([
+        "Aparcamiento",
+        "Comer fuera",
+      ]);
+    }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.getByRole("button", { name: "Movimientos", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Movimientos", exact: true })
+      .click();
     await page.keyboard.press("n");
     await expect(
       dialog.getByRole("button", { name: "Aparcamiento", exact: true }),
@@ -147,7 +225,9 @@ for (const mode of ["demo", "private"] as const) {
       dialog.getByRole("button", { name: "Aparcamiento", exact: true }),
     ).toBeVisible();
     await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
-    await page.getByRole("button", { name: "Presupuestos", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Presupuestos", exact: true })
+      .click();
     await page
       .getByRole("button", { name: "Definir presupuesto", exact: true })
       .click();
@@ -155,7 +235,9 @@ for (const mode of ["demo", "private"] as const) {
       category.getByRole("option", { name: "Aparcamiento", exact: true }),
     ).toHaveCount(1);
     await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
-    await page.getByRole("button", { name: "Recurrentes", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Recurrentes", exact: true })
+      .click();
     await page
       .getByRole("button", { name: "Añadir recurrente", exact: true })
       .first()

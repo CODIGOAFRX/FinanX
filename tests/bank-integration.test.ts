@@ -627,3 +627,56 @@ describe("Atomic sync and mapping with SQLite", () => {
     expect(await new BankRepository(env.DB, "bob").rules()).toHaveLength(0);
   });
 });
+
+describe("Editing categorization rules", () => {
+  async function fixture() {
+    const state = emptyState();
+    state.accounts = ["a", "b"].map(id => ({ id, name: id, institution: "Banco", type: "checking" as const, opening: 0, openingDate: "2026-01-01", color: "#123456" }));
+    state.transactions = ["Restaurante centro", "Restaurante premium", "Compra", "Restaurante traspaso"].map((description, i) => ({ id: `t${i}`, accountId: "a", amount: 100, date: "2026-10-03", description, category: i === 3 ? "Transferencia" : "Otros", type: i === 3 ? "transfer" as const : "expense" as const, toAccountId: i === 3 ? "b" : undefined, needsReview: false }));
+    sqlite.prepare("UPDATE finance_states SET data=? WHERE user_id=?").run(JSON.stringify(state), alice.id);
+    sqlite.prepare("INSERT INTO categorization_rules VALUES (?,?,?,?,?,?,?)").run("r", alice.id, "restaurante", "contains", "Otros", 0, now);
+    sqlite.prepare("INSERT INTO categorization_rules VALUES (?,?,?,?,?,?,?)").run("specific", alice.id, "premium", "contains", "Trabajo", 10, now);
+    const repo = new BankRepository(env.DB, alice.id);
+    const previous = (await repo.rules()).find(r => r.id === "r")!;
+    return { repo, previous, rule: { ...previous, category: "Comer fuera", priority: 2 } };
+  }
+  const patch = (body: unknown) => new Request(request("rules/r", body), { method: "PATCH" });
+
+  it("updates the rule, registers its category, respects priority and leaves transfers intact", async () => {
+    const { repo, previous, rule } = await fixture();
+    const body = { previous, rule, applyExisting: true };
+    expect((await bankRoutes(patch(body), env, bob)).status).toBe(404);
+    const result = await bankRoutes(patch(body), env, alice);
+    expect(result.status).toBe(200);
+    expect((await result.json() as { updated: number }).updated).toBe(1);
+    const saved = await repo.snapshot();
+    expect(saved.state.transactions.map(t => t.category)).toEqual(["Comer fuera", "Otros", "Otros", "Transferencia"]);
+    expect(saved.state.customCategories).toEqual(["Comer fuera"]);
+    expect((await repo.rules()).find(r => r.id === "r")).toEqual(rule);
+    expect(saved.revision).toBe(1);
+    expect((await new BankRepository(env.DB, bob.id).snapshot()).state.customCategories).toBeUndefined();
+    expect((await bankRoutes(patch(body), env, alice)).status).toBe(409);
+    expect((await repo.snapshot()).revision).toBe(1);
+  });
+
+  it("can change every rule field without changing saved transactions", async () => {
+    const { repo, previous, rule } = await fixture();
+    const before = (await repo.snapshot()).state.transactions;
+    const result = await bankRoutes(patch({ previous, rule: { ...rule, match_text: "  CAFÉ   CENTRAL ", match_type: "exact", priority: 8 }, applyExisting: false }), env, alice);
+    expect(result.status).toBe(200);
+    expect((await repo.snapshot()).state.transactions).toEqual(before);
+    expect((await repo.rules()).find(r => r.id === "r")).toMatchObject({ match_text: "cafe central", match_type: "exact", priority: 8, category: "Comer fuera" });
+  });
+
+  it("rolls back both history and custom categories when the rule write fails", async () => {
+    const { repo, previous, rule } = await fixture();
+    const before = await repo.snapshot();
+    sqlite.exec("CREATE TRIGGER fail_rule_update BEFORE UPDATE ON categorization_rules BEGIN SELECT RAISE(ABORT, 'test failure'); END;");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await bankRoutes(patch({ previous, rule, applyExisting: true }), env, alice)).status).toBe(502);
+      expect(await repo.snapshot()).toEqual(before);
+      expect((await repo.rules()).find(r => r.id === "r")).toEqual(previous);
+    } finally { logged.mockRestore(); }
+  });
+});
