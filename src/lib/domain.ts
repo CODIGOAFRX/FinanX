@@ -76,6 +76,7 @@ export const goalSchema = z.object({
 export const stateSchema = z
   .object({
     version: z.literal(1),
+    customCategories: z.array(label).max(200).optional(),
     accounts: z.array(accountSchema).max(100),
     transactions: z.array(transactionSchema).max(20000),
     rules: z.array(ruleSchema).max(200),
@@ -166,6 +167,46 @@ export const categories = [
   "Freelance",
   "Otros",
 ];
+export function availableCategories(state: FinanceState) {
+  return Array.from(
+    new Set([
+      ...categories,
+      ...(state.customCategories || []),
+      ...state.transactions
+        .filter((t) => t.type !== "transfer")
+        .map((t) => t.category),
+      ...state.budgets.map((b) => b.category),
+      ...state.rules.map((r) => r.category),
+    ]),
+  );
+}
+export function resolveCategory(state: FinanceState, raw: string) {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name) throw new Error("Escribe un nombre para la categoría.");
+  if (name.length > 120)
+    throw new Error("El nombre no puede superar 120 caracteres.");
+  return (
+    availableCategories(state).find(
+      (c) => c.toLocaleLowerCase("es") === name.toLocaleLowerCase("es"),
+    ) || name
+  );
+}
+export function rememberCategory(
+  state: FinanceState,
+  category: string,
+): FinanceState {
+  if (
+    categories.includes(category) ||
+    state.customCategories?.includes(category)
+  )
+    return state;
+  if ((state.customCategories?.length || 0) >= 200)
+    throw new Error("Ya tienes 200 categorías personalizadas.");
+  return {
+    ...state,
+    customCategories: [...(state.customCategories || []), category],
+  };
+}
 export const categoryColors = [
   "#7b9778",
   "#243e31",

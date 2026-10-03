@@ -13,6 +13,7 @@ La ficha de FinanX y su captura están añadidas en el portafolio local (`Deskto
 - Explorar una demo sin registrarte. Los cambios usan `sessionStorage`; no se envían al servidor.
 - Crear una cuenta privada e iniciar/cerrar sesión. El espacio privado empieza vacío y se almacena en Cloudflare D1.
 - Registrar y editar ingresos, gastos y transferencias. Atajo `N`, foco en importe, descripción opcional.
+- Crear categorías personalizadas desde «Por revisar» → «Categorizar» → «Crear categoría…». Se guardan en tu espacio y se pueden reutilizar en movimientos, presupuestos, recurrentes y reglas automáticas.
 - Gestionar cuentas y saldos iniciales. Las transferencias no afectan a ingresos ni gastos.
 - Consultar patrimonio, gasto por categoría, evolución acumulada y comparación al mismo día del periodo anterior.
 - Cambiar el inicio del periodo al día de cobro (1–28).

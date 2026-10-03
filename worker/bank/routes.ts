@@ -3,6 +3,8 @@ import { appBase, appUrl } from "../paths";
 import { addDays, parseISO } from "date-fns";
 import {
   balance,
+  rememberCategory,
+  resolveCategory,
   iso,
   parseDate,
   parseMoney,
@@ -561,19 +563,26 @@ export async function bankRoutes(
         const { state, revision } = await repo.snapshot();
         if (!state.transactions.some((t) => t.id === input.id))
           throw new BankError("Movimiento no encontrado.", 404);
+        const category = resolveCategory(state, input.category);
+        let categorizedState;
+        try {
+          categorizedState = rememberCategory(state, category);
+        } catch (e) {
+          throw new BankError((e as Error).message);
+        }
         const rule = input.rule
           ? {
               id: crypto.randomUUID(),
               match_text: normalize(input.rule.text),
               match_type: input.rule.type,
-              category: input.category,
+              category,
               priority: input.rule.priority,
             }
           : null;
         const transactions = state.transactions.map((t) =>
           t.id === input.id ||
           (rule && t.needsReview && categoryFor(t.description, [rule]))
-            ? { ...t, category: input.category, needsReview: false }
+            ? { ...t, category, needsReview: false }
             : t,
         );
         const statements = rule
@@ -595,7 +604,7 @@ export async function bankRoutes(
           : [];
         return json(
           await repo.commit(
-            { ...state, transactions },
+            { ...categorizedState, transactions },
             revision,
             lease,
             statements,

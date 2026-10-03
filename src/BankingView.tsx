@@ -13,7 +13,9 @@ import {
 } from "lucide-react";
 import { api } from "./lib/store";
 import {
-  categories,
+  availableCategories,
+  rememberCategory,
+  resolveCategory,
   money,
   parseMoney,
   today,
@@ -671,6 +673,8 @@ export function ReviewView({
       FinanceState["transactions"][number] | null
     >(null),
     [saveRule, setSaveRule] = useState(false),
+    [categoryChoice, setCategoryChoice] = useState("Otros"),
+    [newCategory, setNewCategory] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
@@ -690,9 +694,10 @@ export function ReviewView({
     e.preventDefault();
     setBusy(true);
     setError("");
-    const f = new FormData(e.currentTarget),
-      category = String(f.get("category"));
+    const f = new FormData(e.currentTarget);
     try {
+      const category = resolveCategory(state, categoryChoice || newCategory);
+      rememberCategory(state, category);
       if (user) {
         await api("/bank/review", {
           method: "POST",
@@ -713,7 +718,7 @@ export function ReviewView({
       } else {
         if (
           !(await update((s) => ({
-            ...s,
+            ...rememberCategory(s, category),
             transactions: s.transactions.map((t) =>
               t.id === selected!.id
                 ? { ...t, category, needsReview: false }
@@ -762,6 +767,8 @@ export function ReviewView({
                 className="text-button"
                 onClick={() => {
                   setSaveRule(false);
+                  setCategoryChoice(t.category);
+                  setNewCategory("");
                   setError("");
                   setSelected(t);
                 }}
@@ -821,18 +828,54 @@ export function ReviewView({
         <Modal
           title="Ponle nombre a este gasto."
           subtitle={selected.description}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            if (!busy) setSelected(null);
+          }}
         >
           <form onSubmit={submit}>
             <Field label="Categoría">
-              <select name="category" defaultValue={selected.category}>
-                {Array.from(new Set([...categories, selected.category])).map(
-                  (c) => (
-                    <option key={c}>{c}</option>
-                  ),
-                )}
+              <select
+                name="category"
+                value={categoryChoice}
+                disabled={busy}
+                onChange={(e) => {
+                  setCategoryChoice(e.target.value);
+                  setError("");
+                }}
+              >
+                {Array.from(
+                  new Set([
+                    ...availableCategories(state),
+                    ...rules.map((r) => r.category),
+                    selected.category,
+                  ]),
+                ).map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+                <option value="">+ Crear categoría…</option>
               </select>
             </Field>
+            {categoryChoice === "" && (
+              <>
+                <Field label="Nombre de la nueva categoría">
+                  <input
+                    autoFocus
+                    required
+                    maxLength={120}
+                    disabled={busy}
+                    placeholder="Por ejemplo, Aparcamiento"
+                    value={newCategory}
+                    onChange={(e) => {
+                      setNewCategory(e.target.value);
+                      setError("");
+                    }}
+                  />
+                </Field>
+                <p className="form-note">
+                  Se guardará en tu espacio para usarla en otros movimientos.
+                </p>
+              </>
+            )}
             {user && (
               <>
                 <label className="check-label">
@@ -875,7 +918,11 @@ export function ReviewView({
                 )}
               </>
             )}
-            {error && <p className="error">{error}</p>}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
             <button className="button dark full" disabled={busy}>
               {busy ? "Guardando…" : "Guardar categoría"}
             </button>

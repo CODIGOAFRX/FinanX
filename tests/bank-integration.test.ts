@@ -552,7 +552,7 @@ describe("Atomic sync and mapping with SQLite", () => {
     expect((await repo.snapshot()).state.accounts[0].name).toBe("Conservar");
     expect((await repo.links())[0].is_sync_enabled).toBe(0);
   });
-  it("categorizes only the owner’s pending items and creates an owner-scoped rule", async () => {
+  it("persists a custom category and rule only in the owner’s space", async () => {
     const state = emptyState();
     state.accounts.push({
       id: "a",
@@ -592,7 +592,7 @@ describe("Atomic sync and mapping with SQLite", () => {
     const result = await bankRoutes(
       request("review", {
         id: "tx",
-        category: "Alimentación",
+        category: "  Supermercado  especial  ",
         rule: { text: "mercadona", priority: 10 },
       }),
       env,
@@ -604,6 +604,26 @@ describe("Atomic sync and mapping with SQLite", () => {
       false,
     );
     expect(await repo.rules()).toHaveLength(1);
+    expect((await repo.snapshot()).state.customCategories).toEqual([
+      "Supermercado especial",
+    ]);
+    expect((await repo.snapshot()).state.transactions[0].category).toBe(
+      "Supermercado especial",
+    );
+    expect((await repo.rules())[0].category).toBe("Supermercado especial");
+    const repeat = await bankRoutes(
+      request("review", { id: "tx", category: "SUPERMERCADO ESPECIAL" }),
+      env,
+      alice,
+    );
+    expect(repeat.status).toBe(200);
+    expect((await repo.snapshot()).state.customCategories).toEqual([
+      "Supermercado especial",
+    ]);
+    expect(
+      (await new BankRepository(env.DB, "bob").snapshot()).state
+        .customCategories,
+    ).toBeUndefined();
     expect(await new BankRepository(env.DB, "bob").rules()).toHaveLength(0);
   });
 });

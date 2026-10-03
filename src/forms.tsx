@@ -3,6 +3,7 @@ import { ArrowRight, Check, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Field, Modal } from "./components";
 import {
   categories,
+  availableCategories,
   money,
   parseMoney,
   today,
@@ -119,10 +120,11 @@ export function TransactionForm({
           </label>
           {type !== "transfer" && (
             <div className="chips">
-              {categories
+              {availableCategories(state)
                 .filter((c) =>
                   type === "income"
-                    ? ["Nómina", "Freelance", "Otros"].includes(c)
+                    ? ["Nómina", "Freelance", "Otros"].includes(c) ||
+                      !categories.includes(c)
                     : !["Nómina", "Freelance"].includes(c),
                 )
                 .map((c) => (
@@ -467,7 +469,7 @@ export function EntityForm({
                 name="category"
                 defaultValue={value("category") || initialBudget?.category}
               >
-                {categories.map((c) => (
+                {availableCategories(state).map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
