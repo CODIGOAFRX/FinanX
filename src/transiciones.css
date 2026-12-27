@@ -1,0 +1,208 @@
+/* Movimiento con las recetas de transitions.dev (Jakub Antalik). Los valores van literales; sólo cambian los selectores por los de esta web.
+   Primero la escala común, luego cada receta y al final lo que las une a esta interfaz. */
+
+:root {
+  /* ── Motion tokens — shared scale ──────────────────────────────
+     Reference these with var(--…) anywhere in your project. The
+     transitions below ship literal values so each snippet works on
+     its own; `transitions refine` maps hardcoded values back to
+     these tokens. */
+  /* Durations */
+  --duration-stagger: 40ms;  /* per-item stagger offset */
+  --duration-micro: 80ms;  /* tooltip/path delay, shake segment, large stagger */
+  --duration-quick: 150ms;  /* modal/dropdown close, text swap, tooltip appear */
+  --duration-fast: 250ms;  /* icon swap, dropdown/modal open, tabs sliding, page slide */
+  --duration-medium: 350ms;  /* panel close, toast close */
+  --duration-slow: 400ms;  /* panel open, skeleton content reveal, input clear */
+  --duration-very-slow: 500ms;  /* emphasis moments, badge appear, text reveal, success check */
+  /* Easings */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);  /* modal/dropdown/panel open + close, page slide, resize, position change */
+  --ease-in-out: ease-in-out;  /* icon swap, text swap, text reveal, skeleton reveal */
+  --ease-out: ease-out;  /* tooltip open / close */
+  --ease-linear: linear;  /* shimmer, skeleton pulse, spinner */
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);  /* badge pop open */
+  --ease-bounce-strong: cubic-bezier(0.34, 3.85, 0.64, 1);  /* bouncy hover-out (avatar return) */
+  /* Distances */
+  --distance-micro: 4px;  /* text swap */
+  --distance-small: 6px;  /* error shake (small segment) */
+  --distance-base: 8px;  /* badge diagonal reveal, page slide, error shake (large segment) */
+  --distance-medium: 12px;  /* text reveal */
+  --distance-large: 30px;  /* check badge appear */
+  /* Scales */
+  --scale-large: 0.96;  /* modal open / close */
+  --scale-medium: 0.97;  /* dropdown open */
+  --scale-small: 0.98;  /* tooltip open */
+  --scale-tiny: 0.99;  /* dropdown close */
+  /* Blur */
+  --blur-small: 2px;  /* panel reveal, icon swap, text swap, skeleton reveal, number pop-in */
+  --blur-medium: 3px;  /* page slide, text reveal */
+  --blur-large: 8px;  /* success check open */
+}
+
+/* ---------- Button press and hover (39) ---------- */
+:root {
+  --press-hover-in: 120ms;
+  --press-hover-out: 200ms;
+  --press-dur: 80ms;
+  --press-release: 150ms;
+  --press-scale: 0.97;
+  --press-icon-scale: 0.95;
+  --press-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button {
+  transition:
+    scale var(--press-release) var(--press-ease),
+    background-color var(--press-hover-out) ease,
+    color var(--press-hover-out) ease,
+    border-color var(--press-hover-out) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:hover {
+    transition-duration: var(--press-release), var(--press-hover-in), var(--press-hover-in);
+  }
+}
+button:active {
+  scale: var(--press-scale);
+  transition-duration: var(--press-dur), var(--press-hover-in), var(--press-hover-in);
+}
+.icon-button:active { scale: var(--press-icon-scale); }
+
+@media (prefers-reduced-motion: reduce) {
+  button:active,
+  .icon-button:active { scale: none; }
+}
+
+/* ---------- Toast open / close (22) ---------- */
+:root {
+  --toast-open: 350ms;
+  --toast-close: 250ms;
+  --toast-distance: 16px;
+  --toast-blur: 2px;
+  --toast-scale: 0.97;
+  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast {
+  opacity: 0;
+  transform: translateY(var(--toast-distance)) scale(var(--toast-scale));
+  filter: blur(var(--toast-blur));
+  will-change: transform, opacity, filter;
+  transition:
+    opacity var(--toast-close) var(--toast-ease),
+    transform var(--toast-close) var(--toast-ease),
+    filter var(--toast-close) var(--toast-ease);
+}
+.toast.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+  transition:
+    opacity var(--toast-open) var(--toast-ease),
+    transform var(--toast-open) var(--toast-ease),
+    filter var(--toast-open) var(--toast-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition: none !important; }
+}
+
+/* ---------- Tabs sliding (16) ---------- */
+:root {
+  --tabs-dur: 250ms;
+  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Accordion expand (21) ---------- */
+:root {
+  --acc-expand: 250ms;
+  --acc-collapse: 250ms;
+  --acc-chevron: 250ms;
+  --acc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Drawer / sheet (44) ---------- */
+:root {
+  --sheet-open-dur: 400ms;
+  --sheet-close-dur: 250ms;
+  --sheet-open-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sheet-close-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sheet-threshold: 30;
+}
+
+/* ---------- Page side-by-side (08) ---------- */
+:root {
+  --page-slide-dur: 250ms;
+  --page-fade-dur: 250ms;
+  --page-slide-distance: 8px;
+  --page-blur: 3px;
+  --page-stagger: 0ms;
+  --page-exit-enabled: 1;
+  --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- List row enter and exit (48) ---------- */
+:root {
+  --rows-enter: 250ms;
+  --rows-exit: 150ms;
+  --rows-collapse: 200ms;
+  --rows-distance: 4px;
+  --rows-flash-dur: 1200ms;
+  --rows-flash: rgba(23, 24, 28, 0.06);
+  --rows-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Modal open / close (06) ---------- */
+:root {
+  --modal-open-dur: 250ms;
+  --modal-close-dur: 150ms;
+  --modal-scale: 0.96;
+  --modal-scale-close: 0.96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Modal (06) sobre <dialog> nativo: mismas medidas, y el cierre también se ve sin esperar en JavaScript. */
+.modal { opacity: 0; transform: scale(var(--modal-scale-close)); transition: opacity var(--modal-close-dur) var(--modal-ease), transform var(--modal-close-dur) var(--modal-ease), overlay var(--modal-close-dur) allow-discrete, display var(--modal-close-dur) allow-discrete; }
+.modal[open] { opacity: 1; transform: none; transition-duration: var(--modal-open-dur); }
+@starting-style { .modal[open] { opacity: 0; transform: scale(var(--modal-scale)); } }
+.modal::backdrop { opacity: 0; transition: opacity var(--modal-close-dur) var(--modal-ease), overlay var(--modal-close-dur) allow-discrete, display var(--modal-close-dur) allow-discrete; }
+.modal[open]::backdrop { opacity: 1; transition-duration: var(--modal-open-dur); }
+@starting-style { .modal[open]::backdrop { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .modal, .modal::backdrop { transition: none !important; } }
+
+/* ---------- Unión con FinanX ---------- */
+/* El aviso lleva un botón: escondido no puede recibir el foco. */
+.toast { visibility: hidden; transition: opacity var(--toast-close) var(--toast-ease), transform var(--toast-close) var(--toast-ease), filter var(--toast-close) var(--toast-ease), visibility 0s var(--toast-close); }
+.toast.is-open { visibility: visible; transition: opacity var(--toast-open) var(--toast-ease), transform var(--toast-open) var(--toast-ease), filter var(--toast-open) var(--toast-ease), visibility 0s; }
+.toast:not(.is-open) { pointer-events: none; }
+/* El velo lleva desenfoque: entra a la vez que la ventana, no después. */
+
+/* La pastilla viaja sola: la coloca transiciones.js, que añade el <span> al empezar. */
+[data-barra] { position: relative; }
+[data-barra] > :not(.t-tabs-pill) { position: relative; z-index: 1; }
+.t-tabs-pill { position: absolute; top: 0; left: 0; z-index: 0; width: 0; height: 0; border-radius: 5px; background: #e9eee1; pointer-events: none; transition: transform var(--tabs-dur) var(--tabs-ease), width var(--tabs-dur) var(--tabs-ease), height var(--tabs-dur) var(--tabs-ease); }
+.sidebar nav button.active { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .t-tabs-pill { transition: none !important; } }
+@media (forced-colors: active) { .t-tabs-pill { background: Highlight; } }
+.sidebar nav button { transition: scale var(--press-release) var(--press-ease), color var(--tabs-dur) var(--tabs-ease), background-color var(--press-hover-out) ease; }
+.nav-dot { animation: punto var(--rows-enter) var(--ease-bounce) backwards; }
+@keyframes punto { from { scale: 0; } }
+/* Gasto, ingreso o transferencia. */
+.segmented[data-barra] > .t-tabs-pill { background: #fff; border-radius: 4px; box-shadow: 0 1px 4px #263e2e0d; }
+.segmented[data-barra] button.selected { background: transparent; box-shadow: none; }
+
+/* Accordion expand (21) sobre <details> nativo: mismo tiempo y curva. Donde el navegador aún no sabe medir "auto", se abre como siempre. */
+:root { interpolate-size: allow-keywords; }
+details::details-content { display: flow-root; height: 0; opacity: 0; overflow: clip; transition: height var(--acc-collapse) var(--acc-ease), opacity var(--acc-collapse) var(--acc-ease), content-visibility var(--acc-collapse) allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; transition-duration: var(--acc-expand); }
+@media (prefers-reduced-motion: reduce) { details::details-content { transition: none; } }
+
+/* Drawer (44): el menú lateral en el móvil. */
+@media (max-width: 640px) {
+  .sidebar { transition: transform var(--sheet-close-dur) var(--sheet-close-ease); }
+  .sidebar.open { transition: transform var(--sheet-open-dur) var(--sheet-open-ease); }
+}
+
+/* Page side-by-side (08): al cambiar de sección entra su titular; las cifras de debajo no se mueven. */
+.pagina { animation: pagina var(--page-fade-dur) var(--page-slide-ease); }
+@keyframes pagina { from { opacity: 0; translate: 0 var(--page-slide-distance); } }

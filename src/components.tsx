@@ -14,6 +14,14 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Primero se cierra (y se ve cerrar) y luego se desmonta.
+  const leave = () => {
+    const dialog = ref.current;
+    if (!dialog?.open) return;
+    dialog.close();
+    const wait = getComputedStyle(dialog).getPropertyValue("--modal-close-dur");
+    setTimeout(onClose, parseFloat(wait) || 0);
+  };
   useEffect(() => {
     const d = ref.current!;
     const previous = document.activeElement as HTMLElement;
@@ -31,16 +39,16 @@ export function Modal({
       className={wide ? "modal wide" : "modal"}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        leave();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current) leave();
       }}
     >
       <div className="modal-inner">
         <button
           className="icon-button modal-close"
-          onClick={onClose}
+          onClick={leave}
           aria-label="Cerrar"
         >
           <X size={21} />

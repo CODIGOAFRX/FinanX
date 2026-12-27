@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { addDays, addMonths, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import {
@@ -165,6 +165,8 @@ type Dialog =
   | null;
 export default function App() {
   const [toast, setToast] = useState("");
+  const lastToast = useRef("");
+  if (toast) lastToast.current = toast;
   const notify = useCallback((s: string) => setToast(s), []);
   const { state, user, ready, saving, update, login, logout, reload } =
     useFinance(notify);
@@ -624,12 +626,13 @@ export default function App() {
           <MoreHorizontal size={17} />
         </button>
         <p className="nav-label">TU DINERO</p>
-        <nav aria-label="Navegación principal">
+        <nav aria-label="Navegación principal" data-barra="principal">
           {navigation.map(([id, label, Icon]) => (
             <button
               key={id}
               onClick={() => go(id)}
               className={page === id ? "active" : ""}
+              aria-current={page === id ? "page" : undefined}
             >
               <Icon size={18} strokeWidth={1.65} />
               <span>{label}</span>
@@ -647,9 +650,10 @@ export default function App() {
             </h3>
             <p>Tu futuro empieza en las pequeñas decisiones de hoy.</p>
           </div>
-          <nav aria-label="Herramientas">
+          <nav aria-label="Herramientas" data-barra="herramientas">
             <button
               className={page === "import" ? "active" : ""}
+              aria-current={page === "import" ? "page" : undefined}
               onClick={() => go("import")}
             >
               <Upload size={17} />
@@ -657,6 +661,7 @@ export default function App() {
             </button>
             <button
               className={page === "settings" ? "active" : ""}
+              aria-current={page === "settings" ? "page" : undefined}
               onClick={() => go("settings")}
             >
               <Settings2 size={17} />
@@ -771,8 +776,10 @@ export default function App() {
                   ? "UNA MIRADA AL PRESENTE. UN PLAN PARA EL FUTURO."
                   : "TU DINERO, A TU MANERA."}
               </p>
-              <h1>{(titles[page] || titles.overview)[0]}</h1>
-              <p className="heading-description">
+              <h1 key={`t-${page}`} className="pagina">
+                {(titles[page] || titles.overview)[0]}
+              </h1>
+              <p key={`d-${page}`} className="heading-description pagina">
                 {(titles[page] || titles.overview)[1]}
               </p>
             </div>
@@ -1998,15 +2005,14 @@ export default function App() {
           </div>
         </Modal>
       )}
-      {toast && (
-        <div className="toast" role="status">
-          <Check size={17} />
-          {toast}
-          <button aria-label="Cerrar aviso" onClick={() => setToast("")}>
-            <X size={15} />
-          </button>
-        </div>
-      )}
+      {/* Siempre montado: así el aviso también se ve salir, con el último texto. */}
+      <div className={toast ? "toast is-open" : "toast"} role="status">
+        <Check size={17} />
+        <span>{toast || lastToast.current}</span>
+        <button aria-label="Cerrar aviso" onClick={() => setToast("")}>
+          <X size={15} />
+        </button>
+      </div>
     </div>
   );
 }

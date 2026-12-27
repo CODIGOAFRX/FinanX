@@ -55,14 +55,6 @@ select:focus-visible {
   outline: 2px solid #547147;
   outline-offset: 4px;
 }
-button {
-  transition:
-    background 0.15s,
-    transform 0.15s;
-}
-button:active:not(:disabled) {
-  transform: translateY(1px);
-}
 h1,
 h2,
 h3,
@@ -1560,7 +1552,7 @@ select {
   position: fixed;
   bottom: 24px;
   left: calc(50% + 112px);
-  transform: translateX(-50%);
+  translate: -50% 0;
   padding: 15px 19px;
   background: #263e2e;
   color: #edf2e5;
@@ -1989,7 +1981,6 @@ th {
 @media (max-width: 640px) {
   .sidebar {
     transform: translateX(-100%);
-    transition: transform 0.2s;
     width: 238px;
     z-index: 50;
     padding-top: 27px;

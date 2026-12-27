@@ -87,12 +87,13 @@ export function TransactionForm({
         </div>
       ) : (
         <form onSubmit={submit}>
-          <div className="segmented">
+          <div className="segmented" data-barra="tipo">
             {(["expense", "income", "transfer"] as const).map((t, i) => (
               <button
                 key={t}
                 type="button"
                 className={type === t ? "selected" : ""}
+                aria-pressed={type === t}
                 onClick={() => setType(t)}
               >
                 {["Gasto", "Ingreso", "Transferencia"][i]}
