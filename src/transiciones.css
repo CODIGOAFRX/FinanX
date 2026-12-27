@@ -185,7 +185,7 @@ button:active {
 @media (prefers-reduced-motion: reduce) { .t-tabs-pill { transition: none !important; } }
 @media (forced-colors: active) { .t-tabs-pill { background: Highlight; } }
 .sidebar nav button { transition: scale var(--press-release) var(--press-ease), color var(--tabs-dur) var(--tabs-ease), background-color var(--press-hover-out) ease; }
-.nav-dot { animation: punto var(--rows-enter) var(--ease-bounce) backwards; }
+.nav-dot { animation: punto var(--rows-enter) var(--rows-ease) backwards; }
 @keyframes punto { from { scale: 0; } }
 /* Gasto, ingreso o transferencia. */
 .segmented[data-barra] > .t-tabs-pill { background: #fff; border-radius: 4px; box-shadow: 0 1px 4px #263e2e0d; }

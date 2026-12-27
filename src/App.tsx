@@ -448,6 +448,7 @@ export default function App() {
       </div>
       <div
         className="main-chart"
+        role="img"
         aria-label="Gráfico de gastos acumulados del periodo actual y anterior"
       >
         {hidden ? (
