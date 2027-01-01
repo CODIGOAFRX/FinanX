@@ -1920,7 +1920,7 @@ export default function App() {
                 rel="noreferrer"
               >
                 Pedro Gómez ↗
-              </a>
+              </a>, © 2027
             </span>
           </footer>
         </main>

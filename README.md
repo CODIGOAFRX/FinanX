@@ -109,3 +109,5 @@ Documentación de plataforma: [Workers Static Assets](https://developers.cloudfl
 FinanX se publica en https://pedrogomez.dev/proyecto/FinanX/. El Worker atiende únicamente esa ruta y sus subrutas, también bajo `www`. La dirección anterior de workers.dev redirige a la nueva. Se conserva la misma base D1; al cambiar de dominio hay que iniciar sesión de nuevo.
 
 Los registros DNS web del dominio (A raíz y CNAME www) están en modo Proxied en Cloudflare, conservando sus destinos de Vercel para el resto del portafolio. Las rutas están declaradas en `wrangler.jsonc`. Los recursos y la API usan rutas relativas; el retorno de Enable Banking debe incluir `/proyecto/FinanX/api/bank/callback`.
+
+© 2027 Pedro Gómez
